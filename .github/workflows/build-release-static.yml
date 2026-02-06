@@ -1,0 +1,101 @@
+name: Build and Release Static Version
+
+on:
+  push:
+    tags:
+      - 'v*' # Triggers on tags like v1.0, v2.1.3, etc.
+
+jobs:
+  build-static:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Required to create releases
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Create Static Distribution Package
+        run: |
+          # Create a temporary directory for the static files
+          mkdir -p static-dist
+
+          # Copy static HTML files
+          cp index.html static-dist/
+          cp singleplayer.html static-dist/
+
+          # Copy static asset directories
+          cp -r assets static-dist/ 2>/dev/null || :
+          cp -r js static-dist/ 2>/dev/null || :
+          cp -r scripts static-dist/ 2>/dev/null || :
+          cp -r sounds static-dist/ 2>/dev/null || :
+          cp -r styles static-dist/ 2>/dev/null || :
+          cp -r textures static-dist/ 2>/dev/null || :
+          cp -r pages static-dist/ 2>/dev/null || :
+          cp -r docs static-dist/ 2>/dev/null || :
+
+          # Copy essential files
+          cp README.md static-dist/ 2>/dev/null || :
+          cp LICENSE static-dist/ 2>/dev/null || :
+
+          # Remove multiplayer and server-related files from the distribution
+          rm -f static-dist/multiplayer-spa.html 2>/dev/null || :
+          rm -f static-dist/js/game-multiplayer.js 2>/dev/null || :
+          rm -f static-dist/js/network-colyseus.js 2>/dev/null || :
+          rm -f static-dist/js/game-old.js 2>/dev/null || :
+          rm -f static-dist/scripts/network-strategy.js 2>/dev/null || :
+
+          # Create the zip archive
+          cd static-dist
+          zip -r ../conduongdoimoi-static-${{ github.ref_name }}.zip .
+          cd ..
+
+          # Cleanup
+          rm -rf static-dist
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: conduongdoimoi-static-${{ github.ref_name }}.zip
+          name: Con Đường Đổi Mới - Static Release ${{ github.ref_name }}
+          body: |
+            ## 🎮 Con Đường Đổi Mới - Static Version
+
+            **Release version:** ${{ github.ref_name }}
+
+            ### 📦 What's included:
+            - ✅ Single player game (fully functional)
+            - ✅ All game assets (models, textures, sounds)
+            - ✅ Standalone HTML files (no server required)
+            - ✅ Service worker for offline support
+
+            ### 🚫 What's excluded:
+            - ❌ Multiplayer functionality
+            - ❌ Node.js server files
+            - ❌ Docker configuration
+            - ❌ Development dependencies
+
+            ### 🚀 How to use:
+            1. Download and extract the zip file
+            2. Open `index.html` in a modern web browser
+            3. Click "CHƠI ĐƠN" (Single Player) to start
+            4. Enjoy the game!
+
+            ### 📋 Requirements:
+            - Modern web browser (Chrome, Firefox, Edge, Safari)
+            - No server installation needed
+            - Can be hosted on any static file server
+
+            ---
+            *This is a static-only build. Server and multiplayer features are not included.*
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-distribution
+          path: conduongdoimoi-static-${{ github.ref_name }}.zip
+          retention-days: 30
